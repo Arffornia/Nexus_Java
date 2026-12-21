@@ -93,10 +93,15 @@ export class AzulApiRequest {
         }
     }
 
+    // Azul's `linux` mixes glibc and musl builds in no fixed order, and a musl JRE cannot start on glibc distributions.
+    private static toAzulOs(osType: OsType): string {
+        return osType === OsType.LINUX ? 'linux-glibc' : osType;
+    }
+
     private buildRequestUrl(): URL {
         const queryParams = new URLSearchParams({
             java_version: this.javaVersionInfo.getJavaVersion(),
-            os: this.javaVersionInfo.getOsType(),
+            os: AzulApiRequest.toAzulOs(this.javaVersionInfo.getOsType()),
             arch: this.javaVersionInfo.getArchType(),
             java_package_type: this.javaVersionInfo.getJavaType(),
             javafx_bundled: String(this.javaVersionInfo.isWithJavaFx()),

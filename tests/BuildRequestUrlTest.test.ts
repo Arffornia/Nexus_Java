@@ -10,7 +10,7 @@ jest.mock('axios', () => ({ __esModule: true, default: { get: jest.fn() } }));
 const mockedGet = axios.get as jest.Mock;
 
 describe("Build the azul api request", () => {
-    const expectedLinuxRequestUrl = "https://api.azul.com/metadata/v1/zulu/packages/?java_version=11&os=linux&arch=amd64&java_package_type=jdk&javafx_bundled=false&support_term=lts&latest=true&archive_type=tar.gz&page=1&page_size=1&include_fields=sha256_hash";
+    const expectedLinuxRequestUrl = "https://api.azul.com/metadata/v1/zulu/packages/?java_version=11&os=linux-glibc&arch=amd64&java_package_type=jdk&javafx_bundled=false&support_term=lts&latest=true&archive_type=tar.gz&page=1&page_size=1&include_fields=sha256_hash";
     const expectWinRequestUrl = "https://api.azul.com/metadata/v1/zulu/packages/?java_version=17&os=windows&arch=x86&java_package_type=jre&javafx_bundled=true&support_term=lts&latest=true&archive_type=zip&page=1&page_size=1&include_fields=sha256_hash";
     let azulApiRequestLinux: AzulApiRequest;
     let azulApiRequestWin: AzulApiRequest;
