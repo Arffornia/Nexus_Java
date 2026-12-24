@@ -1,6 +1,7 @@
 import axios from 'axios';
 import fs from 'fs';
 import path from 'path';
+import { PassThrough } from 'stream';
 import { JavaVersionInfo } from "../src/JavaVersionInfo";
 import { NexusJava } from "../src/NexusJava";
 import { JavaType } from "../src/distribution/JavaType";
@@ -73,6 +74,25 @@ describe("Download Java version (Azul mocked, offline)", () => {
         await expect(linuxJava().downloadAndExtract()).rejects.toThrow(/Checksum mismatch/);
 
         expect(fs.existsSync(archivePath())).toBe(false);
+        expect(fs.readdirSync(installPath)).toEqual([]);
+    });
+
+    it("Should fail a download that stops sending data without closing, and leave nothing behind", async () => {
+        const stalled = new PassThrough();
+        stalled.write("first bytes");
+        mockAzul(sha256OfFile(fixtureArchive));
+        const answerAzul = mockedGet.getMockImplementation()!;
+        mockedGet.mockImplementation(async (url: string, ...rest: unknown[]) =>
+            url === ARCHIVE_URL ? { status: 200, data: stalled } : answerAzul(url, ...rest));
+        const defaultIdleMs = NexusJava.downloadIdleTimeoutMs;
+        NexusJava.downloadIdleTimeoutMs = 50;
+
+        try {
+            await expect(linuxJava().downloadAndExtract()).rejects.toMatchObject({ code: 'ETIMEDOUT' });
+        } finally {
+            NexusJava.downloadIdleTimeoutMs = defaultIdleMs;
+        }
+
         expect(fs.readdirSync(installPath)).toEqual([]);
     });
 

@@ -81,6 +81,7 @@ export class AzulApiRequest {
                 headers: {
                     'User-Agent': this.getUserAgent(),
                 },
+                timeout: 30_000,
             });
 
             if (response.status === 200) {

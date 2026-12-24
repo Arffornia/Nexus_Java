@@ -12,6 +12,9 @@ import { OsType } from './distribution/OsType';
 import { AzulApiRequest } from './AzulApiRequest';
 
 export class NexusJava {
+    /** A download that receives nothing for this long fails with code ETIMEDOUT. */
+    public static downloadIdleTimeoutMs = 60_000;
+
     private installPath: string;
     private javaVersionInfo: JavaVersionInfo;
     private callback: Callback | null;
@@ -95,9 +98,22 @@ export class NexusJava {
 
         try {
             const hash = crypto.createHash('sha256');
-            const response = await axios.get(url, { responseType: 'stream' });
-            response.data.on('data', (chunk: Buffer) => hash.update(chunk));
-            await pipeline(response.data, fs.createWriteStream(tmpPath));
+            const idleMs = NexusJava.downloadIdleTimeoutMs;
+            const response = await axios.get(url, { responseType: 'stream', timeout: idleMs });
+
+            // A connection that freezes without closing sends no 'error' event: fail it after a silence.
+            const idleTimer = setTimeout(() => response.data.destroy(
+                Object.assign(new Error(`timeout of ${idleMs}ms exceeded while downloading ${url}`), { code: 'ETIMEDOUT' })
+            ), idleMs);
+            response.data.on('data', (chunk: Buffer) => {
+                idleTimer.refresh();
+                hash.update(chunk);
+            });
+            try {
+                await pipeline(response.data, fs.createWriteStream(tmpPath));
+            } finally {
+                clearTimeout(idleTimer);
+            }
 
             const actualSha256 = hash.digest('hex');
             if (actualSha256 !== expectedSha256) {
