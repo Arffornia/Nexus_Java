@@ -68,6 +68,40 @@ describe("Download Java version (Azul mocked, offline)", () => {
         expect(fs.readdirSync(installPath)).toEqual(["java_11"]);
     });
 
+    itPosix("Should report the bytes received so far while the archive downloads", async () => {
+        mockAzul(sha256OfFile(fixtureArchive));
+        const size = fs.statSync(fixtureArchive).size;
+        const answerAzul = mockedGet.getMockImplementation()!;
+        mockedGet.mockImplementation(async (url: string, ...rest: unknown[]) => url === ARCHIVE_URL
+            ? {
+                status: 200,
+                headers: { 'content-length': String(size) },
+                data: fs.createReadStream(fixtureArchive, { highWaterMark: Math.ceil(size / 4) }),
+            }
+            : answerAzul(url, ...rest));
+        const progress: [number, number | null][] = [];
+
+        await linuxJava({
+            onStep: () => {},
+            onDownloadProgress: (received, total) => progress.push([received, total]),
+        }).downloadAndExtract();
+
+        const step = Math.ceil(size / 4);
+        expect(progress).toEqual([1, 2, 3, 4].map((n) => [Math.min(n * step, size), size]));
+    });
+
+    itPosix("Should report an unknown total when the server does not send the size", async () => {
+        mockAzul(sha256OfFile(fixtureArchive));
+        const totals = new Set<number | null>();
+
+        await linuxJava({
+            onStep: () => {},
+            onDownloadProgress: (_received, total) => totals.add(total),
+        }).downloadAndExtract();
+
+        expect([...totals]).toEqual([null]);
+    });
+
     it("Should throw on checksum mismatch and leave no archive behind", async () => {
         mockAzul("0".repeat(64));
 

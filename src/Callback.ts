@@ -8,4 +8,9 @@ export enum Step {
 
 export interface Callback {
     onStep(step: Step): void;
+    /**
+     * Called for every chunk of the archive during `DOWNLOADING`.
+     * `totalBytes` is null when the server does not send the size.
+     */
+    onDownloadProgress?(receivedBytes: number, totalBytes: number | null): void;
 }
